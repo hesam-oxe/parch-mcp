@@ -1,8 +1,8 @@
-<!-- SPDX-License-Identifier: MIT -->
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
 # parch-ops-server
 
-A clean-room, MIT-licensed [Model Context Protocol](https://modelcontextprotocol.io/)
+A clean-room, AGPL-3.0-or-later licensed [Model Context Protocol](https://modelcontextprotocol.io/)
 server for **Parch Linux** operations, documentation lookup, and package auditing.
 
 The server is written from scratch. It does not copy or translate code from other
@@ -203,4 +203,12 @@ which wiki answered.
 
 ## License
 
-MIT. See [`LICENSE`](LICENSE).
+Copyright (c) 2026 Parch Linux MCP Contributors.
+
+GNU Affero General Public License v3.0 or later (`AGPL-3.0-or-later`). See
+[`LICENSE`](LICENSE).
+
+The AGPL's network-use clause applies: if you run a modified version of this
+server and let other users interact with it over a network, you must offer those
+users the corresponding source code. Running an unmodified copy is unaffected.
+Third-party dependencies remain under their own permissive licenses.

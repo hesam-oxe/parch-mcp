@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: AGPL-3.0-or-later
 
 [project]
 name = "parch-ops-server"
@@ -6,7 +6,8 @@ version = "0.1.0"
 description = "Clean-room MCP server for Parch Linux operations, documentation, and package auditing"
 readme = "README.md"
 requires-python = ">=3.11"
-license = { text = "MIT" }
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE"]
 authors = [
     { name = "Parch Linux MCP Contributors" },
 ]
@@ -14,7 +15,6 @@ keywords = ["parch", "arch", "linux", "mcp", "pacman", "aur"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: System Administrators",
-    "License :: OSI Approved :: MIT License",
     "Operating System :: POSIX :: Linux",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.11",

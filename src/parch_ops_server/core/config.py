@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: MIT
+# SPDX-License-Identifier: AGPL-3.0-or-later
 
 """Parsers and analysers for ``pacman.conf`` and ``makepkg.conf``.
 
