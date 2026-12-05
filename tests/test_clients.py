@@ -1,0 +1,194 @@
+# SPDX-License-Identifier: MIT
+
+from __future__ import annotations
+
+import httpx
+import respx
+
+from parch_ops_server.clients._common import html_to_markdown, html_to_text
+from parch_ops_server.clients.forum import ForumClient, normalize_topic_id
+from parch_ops_server.clients.wiki import WikiClient, normalize_slug, wiki_path_hash
+
+
+def test_html_helpers() -> None:
+    html = "<h1>Title</h1><p>Hello <strong>world</strong></p><script>bad()</script>"
+    markdown = html_to_markdown(html)
+    assert "# Title" in markdown
+    assert "**world**" in markdown
+    assert "bad()" not in markdown
+    assert html_to_text("<p>Hello <b>world</b></p>") == "Hello world"
+
+
+def test_normalize_slug() -> None:
+    assert normalize_slug("https://wiki.parchlinux.com/en/systemd-boot?x=1") == "systemd-boot"
+    assert normalize_slug("/en/installation/") == "installation"
+    assert normalize_slug("  ") == ""
+
+
+def test_wiki_path_hash_matches_wikijs() -> None:
+    assert wiki_path_hash("use-from-nvidia-in-parch") == "1d72b7abbb72ba"
+    assert wiki_path_hash("parch-kernel-manager") == "6204d210db56"
+
+
+async def test_wiki_rest_search_and_page() -> None:
+    search_payload = {
+        "results": [
+            {
+                "id": "page-uuid",
+                "path": "systemd-boot",
+                "locale": "en",
+                "title": "systemd-boot",
+                "description": "Boot loader",
+                "highlight": "Configure <b>systemd-boot</b>",
+                "tags": ["boot"],
+                "relevancy": 0.9,
+                "updatedAt": "2026-01-01T00:00:00Z",
+            }
+        ],
+        "totalHits": 1,
+    }
+    page_payload = {
+        "id": "page-uuid",
+        "path": "systemd-boot",
+        "locale": "en",
+        "title": "systemd-boot",
+        "description": "Boot loader",
+        "content": "# systemd-boot\n\nUse `bootctl install`.",
+        "tags": ["boot"],
+        "updatedAt": "2026-01-01T00:00:00Z",
+    }
+    client = WikiClient(
+        base_url="https://wiki.test",
+        rest_api_bases=["https://wiki.test/_api"],
+        graphql_urls=[],
+        arch_api_url="https://arch.test/api.php",
+    )
+    with respx.mock(assert_all_called=True) as mock:
+        mock.get("https://wiki.test/_api/bootstrap").mock(
+            return_value=httpx.Response(200, json={"site": {"id": "site-id"}})
+        )
+        mock.get("https://wiki.test/_api/sites/site-id/pages/search").mock(
+            return_value=httpx.Response(200, json=search_payload)
+        )
+        mock.get("https://wiki.test/_api/sites/site-id/pages/page-uuid").mock(
+            return_value=httpx.Response(200, json=page_payload)
+        )
+
+        search = await client.search("systemd-boot")
+        page = await client.get_page("systemd-boot")
+
+    assert search["ok"] is True
+    assert search["api"] == "rest"
+    assert search["results"][0]["url"] == "https://wiki.test/en/systemd-boot"
+    assert page["ok"] is True
+    assert page["source"] == "parch-wiki"
+    assert "bootctl install" in page["content"]
+
+
+async def test_wiki_falls_back_to_arch_wiki() -> None:
+    arch_payload = {
+        "query": {
+            "search": [
+                {
+                    "title": "Systemd-boot",
+                    "snippet": "systemd-boot is a <b>boot manager</b>",
+                    "wordcount": 100,
+                    "timestamp": "2026-01-01T00:00:00Z",
+                }
+            ]
+        }
+    }
+    client = WikiClient(
+        base_url="https://wiki.test",
+        rest_api_bases=[],
+        graphql_urls=[],
+        arch_api_url="https://arch.test/api.php",
+    )
+    with respx.mock(assert_all_called=True) as mock:
+        mock.get(url__regex=r"https://wiki\.test/search.*").mock(
+            return_value=httpx.Response(200, text="<html><body>no results</body></html>")
+        )
+        mock.get(url__regex=r"https://arch\.test/api\.php.*").mock(
+            return_value=httpx.Response(200, json=arch_payload)
+        )
+        result = await client.search("systemd-boot")
+
+    assert result["ok"] is True
+    assert result["source"] == "arch-wiki"
+    assert result["fallback"] is True
+    assert result["results"][0]["title"] == "Systemd-boot"
+    assert result["results"][0]["source"] == "arch-wiki"
+
+
+def test_normalize_topic_id() -> None:
+    assert normalize_topic_id(123) == "123"
+    assert normalize_topic_id("https://forum.parchlinux.com/t/some-slug/456") == "456"
+    assert normalize_topic_id("456") == "456"
+
+
+async def test_forum_search_and_topic() -> None:
+    search_payload = {
+        "topics": [
+            {
+                "id": 42,
+                "title": "Wi-Fi not detected",
+                "slug": "wifi-not-detected",
+                "category_id": 7,
+                "posts_count": 3,
+                "reply_count": 2,
+                "views": 100,
+                "like_count": 5,
+                "created_at": "2026-01-01T00:00:00Z",
+                "last_posted_at": "2026-01-02T00:00:00Z",
+            }
+        ],
+        "posts": [
+            {"topic_id": 42, "blurb": "The <b>network</b> card is not detected."}
+        ],
+    }
+    topic_payload = {
+        "id": 42,
+        "title": "Wi-Fi not detected",
+        "slug": "wifi-not-detected",
+        "category_id": 7,
+        "posts_count": 2,
+        "has_accepted_answer": True,
+        "tags": ["wifi"],
+        "post_stream": {
+            "posts": [
+                {
+                    "id": 1,
+                    "post_number": 1,
+                    "username": "alice",
+                    "cooked": "<p>My Wi-Fi is missing.</p>",
+                    "accepted_answer": False,
+                },
+                {
+                    "id": 2,
+                    "post_number": 2,
+                    "username": "bob",
+                    "cooked": "<p>Install <code>linux-firmware</code>.</p>",
+                    "accepted_answer": True,
+                },
+            ]
+        },
+    }
+    client = ForumClient(base_url="https://forum.test")
+    with respx.mock(assert_all_called=True) as mock:
+        mock.get(url__regex=r"https://forum\.test/search\.json.*").mock(
+            return_value=httpx.Response(200, json=search_payload)
+        )
+        mock.get(url__regex=r"https://forum\.test/t/42\.json.*").mock(
+            return_value=httpx.Response(200, json=topic_payload)
+        )
+        search = await client.search("wifi")
+        topic = await client.get_topic(42)
+
+    assert search["ok"] is True
+    assert search["results"][0]["id"] == 42
+    assert "network" in search["results"][0]["excerpt"]
+    assert topic["ok"] is True
+    assert topic["solved"] is True
+    assert topic["solved_by"] == "bob"
+    assert topic["posts_returned"] == 2
+    assert "`linux-firmware`" in topic["posts"][1]["content"]
