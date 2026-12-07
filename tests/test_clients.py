@@ -5,6 +5,7 @@ from __future__ import annotations
 import httpx
 import respx
 
+from parch_ops_server.clients._cache import TTLCache
 from parch_ops_server.clients._common import html_to_markdown, html_to_text
 from parch_ops_server.clients.forum import ForumClient, normalize_topic_id
 from parch_ops_server.clients.wiki import WikiClient, normalize_slug, wiki_path_hash
@@ -274,3 +275,49 @@ async def test_forum_search_uses_cache(monkeypatch) -> None:
         assert call_count == 1
     finally:
         await client.aclose()
+
+
+async def test_wiki_get_page_locale_fa() -> None:
+    import json as _json
+
+    page_payload = {
+        "data": {
+            "pages": {
+                "singleByPath": {
+                    "id": "fa-page-id",
+                    "path": "systemd-boot",
+                    "locale": "fa",
+                    "title": "systemd-boot",
+                    "description": "",
+                    "content": "# systemd-boot فارسی",
+                    "render": "",
+                    "tags": [],
+                }
+            }
+        }
+    }
+    client = WikiClient(
+        base_url="https://wiki.test",
+        rest_api_bases=[],
+        graphql_urls=["https://wiki.test/graphql"],
+        arch_api_url="https://arch.test/api.php",
+        cache=TTLCache(ttl=0),
+    )
+    captured: dict[str, object] = {}
+
+    def record(request: httpx.Request) -> httpx.Response:
+        payload = _json.loads(request.read().decode("utf-8"))
+        captured["variables"] = payload.get("variables")
+        return httpx.Response(200, json=page_payload)
+
+    transport = httpx.MockTransport(record)
+    async with httpx.AsyncClient(transport=transport) as injected:
+        client._client = injected
+        page = await client.get_page("systemd-boot", locale="fa")
+
+    assert page["ok"] is True
+    assert page["locale"] == "fa"
+    variables = captured["variables"]
+    assert isinstance(variables, dict)
+    assert variables["locale"] == "fa"
+    assert variables["path"] == "systemd-boot"
