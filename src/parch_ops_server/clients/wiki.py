@@ -160,12 +160,14 @@ class WikiClient:
         ) as client:
             yield client
 
-    async def _graphql(self, client: httpx.AsyncClient, url: str, query: str, variables: dict[str, Any]) -> dict[str, Any]:
+    async def _graphql(
+        self, client: httpx.AsyncClient, url: str, query: str, variables: dict[str, Any]
+    ) -> dict[str, Any]:
         response = await client.post(url, json={"query": query, "variables": variables})
         response.raise_for_status()
         payload = response.json()
         if not isinstance(payload, dict):
-            raise ValueError("GraphQL returned a non-object payload")  # noqa: TRY004
+            raise ValueError("GraphQL returned a non-object payload")
         if payload.get("errors"):
             messages = "; ".join(
                 str(item.get("message", item)) if isinstance(item, dict) else str(item)
@@ -449,7 +451,9 @@ class WikiClient:
             )
         return parsed
 
-    async def _parch_html_search(self, client: httpx.AsyncClient, query: str, *, limit: int) -> list[dict[str, object]]:
+    async def _parch_html_search(
+        self, client: httpx.AsyncClient, query: str, *, limit: int
+    ) -> list[dict[str, object]]:
         response = await client.get(f"{self.base_url}/search", params={"q": query})
         response.raise_for_status()
         from bs4 import BeautifulSoup
@@ -489,7 +493,9 @@ class WikiClient:
                 break
         return results
 
-    async def _arch_search(self, client: httpx.AsyncClient, query: str, *, limit: int) -> list[dict[str, object]]:
+    async def _arch_search(
+        self, client: httpx.AsyncClient, query: str, *, limit: int
+    ) -> list[dict[str, object]]:
         response = await client.get(
             self.arch_api_url,
             params={

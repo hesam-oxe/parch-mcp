@@ -91,10 +91,7 @@ def test_parse_checkupdates_output() -> None:
 
 
 def test_parse_qkk_output() -> None:
-    text = (
-        "warning: neovim: /usr/bin/nvim (Size mismatch)\n"
-        "neovim: 220 total files, 1 missing files\n"
-    )
+    text = "warning: neovim: /usr/bin/nvim (Size mismatch)\nneovim: 220 total files, 1 missing files\n"
     report = pacman.parse_qkk_output("neovim", text, returncode=1)
     assert report["ok"] is True
     assert report["intact"] is False
@@ -121,7 +118,9 @@ async def test_search_packages_merges_installed(monkeypatch) -> None:
     assert result["ok"] is True
     assert result["count"] == 2
     assert result["installed_matches"] == 1
-    assert sum(1 for item in result["packages"] if item["installed"]) == 1
+    packages = result["packages"]
+    assert isinstance(packages, list)
+    assert sum(1 for item in packages if isinstance(item, dict) and item.get("installed")) == 1
     assert calls[0] == ["pacman", "-Ss", "vim"]
 
 

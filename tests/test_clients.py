@@ -82,7 +82,9 @@ async def test_wiki_rest_search_and_page() -> None:
     assert search["results"][0]["url"] == "https://wiki.test/en/systemd-boot"
     assert page["ok"] is True
     assert page["source"] == "parch-wiki"
-    assert "bootctl install" in page["content"]
+    page_content = page["content"]
+    assert isinstance(page_content, str)
+    assert "bootctl install" in page_content
 
 
 async def test_wiki_falls_back_to_arch_wiki() -> None:
@@ -142,9 +144,7 @@ async def test_forum_search_and_topic() -> None:
                 "last_posted_at": "2026-01-02T00:00:00Z",
             }
         ],
-        "posts": [
-            {"topic_id": 42, "blurb": "The <b>network</b> card is not detected."}
-        ],
+        "posts": [{"topic_id": 42, "blurb": "The <b>network</b> card is not detected."}],
     }
     topic_payload = {
         "id": 42,

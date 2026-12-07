@@ -14,7 +14,7 @@ from collections.abc import AsyncIterator, Iterable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, cast
 from urllib.parse import quote
 
 import httpx
@@ -260,13 +260,17 @@ def audit_pkgbuild(content: str, *, package: str | None = None) -> dict[str, obj
             finding["rule_id"] == "network-fetch"
             and finding["line"] in critical_download_lines
             and any(
-                other["line"] == finding["line"] and other["rule_id"] != "network-fetch"
-                for other in findings
+                other["line"] == finding["line"] and other["rule_id"] != "network-fetch" for other in findings
             )
         )
     ]
 
-    findings.sort(key=lambda item: (SEVERITY_ORDER.get(str(item["severity"]), 9), int(item["line"])))
+    findings.sort(
+        key=lambda item: (
+            SEVERITY_ORDER.get(str(item["severity"]), 9),
+            int(item["line"]) if isinstance(item["line"], int) else 0,
+        )
+    )
 
     severities = {str(item["severity"]) for item in findings}
     if "critical" in severities:
@@ -286,7 +290,7 @@ def audit_pkgbuild(content: str, *, package: str | None = None) -> dict[str, obj
         score = 10
         recommendation = "No suspicious patterns matched, but always review the PKGBUILD manually."
 
-    counts = {severity: 0 for severity in SEVERITY_ORDER}
+    counts = dict.fromkeys(SEVERITY_ORDER, 0)
     for finding in findings:
         counts[str(finding["severity"])] = counts.get(str(finding["severity"]), 0) + 1
 
@@ -587,7 +591,7 @@ class AURClient:
         metadata = await self.info([package])
         if not metadata.get("ok"):
             return metadata
-        packages = list(metadata.get("packages", []))  # type: ignore[arg-type]
+        packages = list(cast("list[dict[str, Any]]", metadata.get("packages") or []))
         if not packages:
             return {
                 "ok": False,
@@ -612,5 +616,7 @@ class AURClient:
             }
             if pkgbuild.get("ok") and isinstance(pkgbuild.get("content"), str):
                 report["risk"] = audit_pkgbuild(str(pkgbuild["content"]), package=package)
-                report["pkgbuild"]["content"] = truncate(str(pkgbuild["content"]), 200_000)
+                pkgbuild_summary = report.get("pkgbuild")
+                if isinstance(pkgbuild_summary, dict):
+                    pkgbuild_summary["content"] = truncate(str(pkgbuild["content"]), 200_000)
         return report

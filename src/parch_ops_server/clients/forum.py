@@ -116,7 +116,8 @@ class ForumClient:
             best = blurb_by_topic.get(topic_id)
             excerpt = ""
             if best:
-                excerpt = html_to_text(str(best.get("blurb") or best.get("excerpt") or best.get("cooked") or ""), limit=400)
+                blurb = str(best.get("blurb") or best.get("excerpt") or best.get("cooked") or "")
+                excerpt = html_to_text(blurb, limit=400)
             if not excerpt:
                 excerpt = html_to_text(str(topic.get("excerpt") or ""), limit=400)
             slug = topic.get("slug") or "topic"

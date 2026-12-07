@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
+from typing import cast
 
 from .exec import CommandResult, command_exists, host_guard, run_command, run_privileged
 
@@ -73,12 +74,14 @@ def parse_search_output(text: str, *, local: bool = False) -> list[dict[str, obj
         )
         descriptions.append([])
 
-    for package, description in zip(packages, descriptions):
+    for package, description in zip(packages, descriptions, strict=False):
         package["description"] = " ".join(part for part in description if part)
     return packages
 
 
-def _merge_installed(sync: list[dict[str, object]], local: list[dict[str, object]]) -> list[dict[str, object]]:
+def _merge_installed(
+    sync: list[dict[str, object]], local: list[dict[str, object]]
+) -> list[dict[str, object]]:
     installed = {str(item["name"]) for item in local}
     for item in sync:
         item["installed"] = bool(item["installed"]) or str(item["name"]) in installed
@@ -164,7 +167,24 @@ def normalize_info(fields: dict[str, str], *, scope: str) -> dict[str, object]:
         snake = _snake(key)
         if snake in _INFO_LIST_KEYS:
             normalized[snake] = value.split()
-        elif snake in {"name", "version", "description", "architecture", "url", "repository", "packager", "reason", "validation", "installed_size", "download_size", "build_date", "install_date", "signature", "md5_sum", "sha_256_sum"}:
+        elif snake in {
+            "name",
+            "version",
+            "description",
+            "architecture",
+            "url",
+            "repository",
+            "packager",
+            "reason",
+            "validation",
+            "installed_size",
+            "download_size",
+            "build_date",
+            "install_date",
+            "signature",
+            "md5_sum",
+            "sha_256_sum",
+        }:
             normalized[snake] = value
         else:
             normalized[snake] = value
@@ -293,7 +313,7 @@ async def manage_orphans(*, confirm: bool = False) -> dict[str, object]:
     listing = await list_orphans()
     if not listing.get("ok"):
         return listing
-    orphans = list(listing.get("orphans", []))  # type: ignore[arg-type]
+    orphans = list(cast("list[str]", listing.get("orphans") or []))
 
     preview = {
         "ok": True,
@@ -425,7 +445,7 @@ async def query_ownership(mode: str, target: str) -> dict[str, object]:
         result = await run_command(["pacman", "-F", target], timeout=60.0)
         if result.ok:
             matches = []
-            current: dict[str, str] | None = None
+            current: dict[str, object] | None = None
             for line in result.stdout.splitlines():
                 if not line.strip():
                     continue
