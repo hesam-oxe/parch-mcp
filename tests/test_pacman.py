@@ -124,7 +124,9 @@ async def test_search_packages_merges_installed(monkeypatch) -> None:
     assert calls[0] == ["pacman", "-Ss", "vim"]
 
 
-async def test_search_packages_rejects_empty_query() -> None:
+async def test_search_packages_rejects_empty_query(monkeypatch) -> None:
+    # The empty-query check must fire on any host, so bypass the host guard.
+    monkeypatch.setattr(pacman, "host_guard", lambda tool: None)
     monkeypatch_result = await pacman.search_packages("   ")
     assert monkeypatch_result["ok"] is False
     assert monkeypatch_result["error"] == "empty_query"
