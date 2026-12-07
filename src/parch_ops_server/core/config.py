@@ -113,6 +113,10 @@ class PacmanConfig:
     def ignored_packages(self) -> list[str]:
         return _as_list(self.options.get("IgnorePkg"))
 
+    @property
+    def held_packages(self) -> list[str]:
+        return _as_list(self.options.get("HoldPkg"))
+
     def as_dict(self) -> dict[str, object]:
         return {
             "path": self.path,

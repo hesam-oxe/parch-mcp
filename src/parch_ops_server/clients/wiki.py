@@ -19,13 +19,14 @@ from urllib.parse import quote, urljoin, urlsplit
 
 import httpx
 
+from ._cache import TTLCache, shared_cache
 from ._common import (
     DEFAULT_TIMEOUT,
-    USER_AGENT,
     html_to_markdown,
     html_to_text,
     truncate,
 )
+from ._http import shared_client
 
 logger = logging.getLogger(__name__)
 
@@ -139,6 +140,7 @@ class WikiClient:
         arch_api_url: str = ARCH_API,
         timeout: float = DEFAULT_TIMEOUT,
         client: httpx.AsyncClient | None = None,
+        cache: TTLCache | None = None,
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self.rest_api_bases = list(rest_api_bases)
@@ -146,6 +148,7 @@ class WikiClient:
         self.arch_api_url = arch_api_url
         self.timeout = timeout
         self._client = client
+        self.cache = cache if cache is not None else shared_cache
         self._site_ids: dict[str, str] = {}
 
     @asynccontextmanager
@@ -153,12 +156,8 @@ class WikiClient:
         if self._client is not None:
             yield self._client
             return
-        async with httpx.AsyncClient(
-            headers={"User-Agent": USER_AGENT, "Accept": "application/json,text/html;q=0.9,*/*;q=0.8"},
-            timeout=self.timeout,
-            follow_redirects=True,
-        ) as client:
-            yield client
+        # Yield the process-wide pooled client without closing it.
+        yield shared_client()
 
     async def _graphql(
         self, client: httpx.AsyncClient, url: str, query: str, variables: dict[str, Any]
@@ -328,6 +327,26 @@ class WikiClient:
         }
 
     async def search(self, query: str, *, limit: int = 5, include_arch: bool = True) -> dict[str, object]:
+        """Search Parch Wiki, falling back to Arch Wiki for upstream topics."""
+
+        limit = max(1, min(int(limit), 20))
+        return await self.cache.get_or_set(
+            (
+                "wiki",
+                "search",
+                tuple(self.rest_api_bases),
+                tuple(self.graphql_urls),
+                self.arch_api_url,
+                query.strip(),
+                limit,
+                bool(include_arch),
+            ),
+            lambda: self._search_uncached(query, limit=limit, include_arch=include_arch),
+        )
+
+    async def _search_uncached(
+        self, query: str, *, limit: int = 5, include_arch: bool = True
+    ) -> dict[str, object]:
         """Search Parch Wiki, falling back to Arch Wiki for upstream topics."""
 
         query = query.strip()
@@ -535,6 +554,22 @@ class WikiClient:
         return results
 
     async def get_page(self, slug: str, *, source: str = "auto") -> dict[str, object]:
+        """Fetch a wiki page as Markdown, trying Parch then Arch."""
+
+        return await self.cache.get_or_set(
+            (
+                "wiki",
+                "page",
+                tuple(self.rest_api_bases),
+                tuple(self.graphql_urls),
+                self.arch_api_url,
+                normalize_slug(slug),
+                source.lower(),
+            ),
+            lambda: self._get_page_uncached(slug, source=source),
+        )
+
+    async def _get_page_uncached(self, slug: str, *, source: str = "auto") -> dict[str, object]:
         """Fetch a wiki page as Markdown, trying Parch then Arch."""
 
         path = normalize_slug(slug)
