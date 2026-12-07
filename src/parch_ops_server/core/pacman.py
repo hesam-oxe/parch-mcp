@@ -149,12 +149,16 @@ async def search_packages(query: str, *, include_installed: bool = True) -> dict
             merged.append(item)
             known.add(str(item["name"]))
 
+    summary = f"{len(merged)} matching package(s) for {query!r}" + (
+        f" ({len(local_packages)} installed)." if local_packages else "."
+    )
     return {
         "ok": True,
         "query": query,
         "count": len(merged),
         "packages": merged,
         "installed_matches": len(local_packages),
+        "summary": summary,
         "sync_database_available": True,
     }
 
@@ -301,7 +305,14 @@ async def check_updates() -> dict[str, object]:
 
     result = await run_command(["checkupdates"], timeout=60.0)
     if result.returncode == 2 and not result.stdout.strip():
-        return {"ok": True, "available": True, "updates": [], "count": 0, "message": "System is up to date."}
+        return {
+            "ok": True,
+            "available": True,
+            "updates": [],
+            "count": 0,
+            "summary": "System is up to date.",
+            "message": "System is up to date.",
+        }
     if not result.ok:
         return {
             "ok": False,
@@ -311,7 +322,14 @@ async def check_updates() -> dict[str, object]:
             "updates": [],
         }
     updates = parse_checkupdates_output(result.stdout)
-    return {"ok": True, "available": True, "count": len(updates), "updates": updates}
+    summary = f"{len(updates)} pending update(s)." if updates else "System is up to date."
+    return {
+        "ok": True,
+        "available": True,
+        "count": len(updates),
+        "updates": updates,
+        "summary": summary,
+    }
 
 
 async def list_orphans() -> dict[str, object]:

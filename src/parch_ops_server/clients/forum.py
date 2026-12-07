@@ -17,6 +17,7 @@ from urllib.parse import quote, urlsplit
 
 import httpx
 
+from ..core.limits import clamp
 from ._cache import TTLCache, shared_cache
 from ._common import (
     DEFAULT_TIMEOUT,
@@ -76,7 +77,7 @@ class ForumClient:
     async def search(self, query: str, *, limit: int = 10) -> dict[str, object]:
         """Search forum topics and posts via ``/search.json``."""
 
-        limit = max(1, min(int(limit), 30))
+        limit = clamp(limit, 10, high=30)
         return await self.cache.get_or_set(
             ("forum", "search", self.base_url, query.strip(), limit),
             lambda: self._search_uncached(query, limit=limit),
@@ -88,7 +89,7 @@ class ForumClient:
         query = query.strip()
         if not query:
             return {"ok": False, "error": "empty_query", "message": "A search query is required."}
-        limit = max(1, min(int(limit), 30))
+        limit = clamp(limit, 10, high=30)
         try:
             async with self._http() as client:
                 response = await client.get(f"{self.base_url}/search.json", params={"q": query})
@@ -153,6 +154,11 @@ class ForumClient:
             "source": "parch-forum",
             "query": query,
             "count": len(results),
+            "summary": (
+                f"{len(results)} forum topic(s) matching {query!r}."
+                if results
+                else f"No forum topics matched {query!r}."
+            ),
             "results": results,
         }
 
@@ -170,7 +176,7 @@ class ForumClient:
         normalized = normalize_topic_id(topic_id)
         if not normalized:
             return {"ok": False, "error": "invalid_topic", "message": "A topic id is required."}
-        max_posts = max(1, min(int(max_posts), 100))
+        max_posts = clamp(max_posts, 30, high=100)
         try:
             async with self._http() as client:
                 response = await client.get(f"{self.base_url}/t/{quote(str(normalized), safe='')}.json")

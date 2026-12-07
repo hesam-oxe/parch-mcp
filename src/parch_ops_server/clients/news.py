@@ -17,6 +17,7 @@ from contextlib import asynccontextmanager
 
 import httpx
 
+from ..core.limits import clamp
 from ._cache import TTLCache, shared_cache
 from ._common import DEFAULT_TIMEOUT, html_to_text, truncate
 from ._http import shared_client
@@ -95,7 +96,7 @@ class NewsClient:
     async def latest(self, limit: int = 5) -> dict[str, object]:
         """Return the newest news entries from the feed."""
 
-        limit = max(1, min(int(limit), 20))
+        limit = clamp(limit, 5, high=20)
         return await self.cache.get_or_set(
             ("news", "latest", self.feed_url, limit),
             lambda: self._latest_uncached(limit),

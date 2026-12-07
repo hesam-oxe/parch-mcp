@@ -19,6 +19,7 @@ from urllib.parse import quote, urljoin, urlsplit
 
 import httpx
 
+from ..core.limits import clamp
 from ._cache import TTLCache, shared_cache
 from ._common import (
     DEFAULT_TIMEOUT,
@@ -334,7 +335,7 @@ class WikiClient:
     async def search(self, query: str, *, limit: int = 5, include_arch: bool = True) -> dict[str, object]:
         """Search Parch Wiki, falling back to Arch Wiki for upstream topics."""
 
-        limit = max(1, min(int(limit), 20))
+        limit = clamp(limit, 5, high=20)
         return await self.cache.get_or_set(
             (
                 "wiki",
@@ -357,7 +358,7 @@ class WikiClient:
         query = query.strip()
         if not query:
             return {"ok": False, "error": "empty_query", "message": "A search query is required."}
-        limit = max(1, min(int(limit), 20))
+        limit = clamp(limit, 5, high=20)
         errors: list[str] = []
 
         async with self._http() as client:
@@ -372,6 +373,11 @@ class WikiClient:
                     "query": query,
                     "source": "parch-wiki",
                     "count": len(rest_results),
+                    "summary": (
+                        f"{len(rest_results)} Parch Wiki result(s) for {query!r}."
+                        if rest_results
+                        else f"No Parch Wiki results for {query!r}."
+                    ),
                     "results": rest_results,
                     "errors": errors,
                     "api": "rest",
@@ -390,6 +396,7 @@ class WikiClient:
                         "query": query,
                         "source": "parch-wiki",
                         "count": len(results),
+                        "summary": f"{len(results)} Parch Wiki result(s) for {query!r}.",
                         "results": results,
                         "errors": errors,
                     }
@@ -439,6 +446,11 @@ class WikiClient:
             "source": "arch-wiki" if arch_results else "parch-wiki",
             "fallback": True,
             "count": len(arch_results),
+            "summary": (
+                f"{len(arch_results)} result(s) on the Arch Wiki for {query!r}."
+                if arch_results
+                else f"No wiki results for {query!r}."
+            ),
             "results": arch_results,
             "errors": errors,
             "message": (

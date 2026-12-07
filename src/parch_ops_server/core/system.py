@@ -13,6 +13,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from .exec import command_exists, host_guard, run_command
+from .limits import clamp
 from .pacman import pacman_lock_status
 
 PROC_MEMINFO = Path("/proc/meminfo")
@@ -320,7 +321,7 @@ def parse_journal_json(text: str) -> list[dict[str, object]]:
 async def get_boot_errors(lines: int = 50) -> dict[str, object]:
     """Return recent error-priority journal entries from this boot."""
 
-    lines = max(1, min(int(lines), 500))
+    lines = clamp(lines, 50, high=500)
     result = await run_command(
         ["journalctl", "-b", "-p", "err", "-n", str(lines), "--output=json", "--no-pager"],
         timeout=20.0,
@@ -488,7 +489,7 @@ async def get_service_logs(unit: str, *, lines: int = 50) -> dict[str, object]:
     name = validate_unit_name(unit)
     if name is None:
         return {"ok": False, "error": "invalid_unit", "message": "Provide a valid systemd unit name."}
-    lines = max(1, min(int(lines), 500))
+    lines = clamp(lines, 50, high=500)
     result = await run_command(
         ["journalctl", "-u", name, f"-n{lines}", "--no-pager", "--no-hostname", "-o", "short-iso"],
         timeout=20.0,

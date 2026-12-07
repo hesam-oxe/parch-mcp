@@ -14,6 +14,8 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
+from .limits import clamp
+
 PACMAN_LOG = Path("/var/log/pacman.log")
 DEFAULT_TAIL_BYTES = 4 * 1024 * 1024
 
@@ -203,7 +205,7 @@ def query_log(
             "error": "invalid_filter",
             "message": f"filter must be one of: {', '.join(sorted(FILTERS))}",
         }
-    limit = max(1, min(int(limit), 1000))
+    limit = clamp(limit, 100, high=1000)
     path = Path(path)
     # Read extra lines so the filter still has enough candidates.
     raw_lines = _tail_lines(path, max(limit * 20, limit))

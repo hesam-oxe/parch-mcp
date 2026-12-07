@@ -19,6 +19,7 @@ from urllib.parse import quote
 
 import httpx
 
+from ..core.limits import clamp
 from ._cache import TTLCache, shared_cache
 from ._common import DEFAULT_TIMEOUT, truncate
 from ._http import shared_client
@@ -495,7 +496,7 @@ class AURClient:
     async def search(self, query: str, *, limit: int = 10) -> dict[str, object]:
         """Search AUR packages by name and description."""
 
-        limit = max(1, min(int(limit), 50))
+        limit = clamp(limit, 10, high=50)
         return await self.cache.get_or_set(
             ("aur", "search", self.rpc_url, query.strip(), limit),
             lambda: self._search_uncached(query, limit=limit),
@@ -507,7 +508,7 @@ class AURClient:
         query = query.strip()
         if not query:
             return {"ok": False, "error": "empty_query", "message": "A search query is required."}
-        limit = max(1, min(int(limit), 50))
+        limit = clamp(limit, 10, high=50)
         try:
             async with self._http() as client:
                 response = await client.get(
@@ -530,12 +531,18 @@ class AURClient:
         if not isinstance(results, list):
             results = []
         packages = [_simplify_package(item) for item in results[:limit] if isinstance(item, dict)]
+        total = payload.get("resultcount", len(results)) if isinstance(payload, dict) else len(results)
+        summary = (
+            f"Top {len(packages)} of {total} AUR package(s) matching {query!r}; "
+            "review the PKGBUILD before building anything."
+        )
         return {
             "ok": True,
             "source": "aur",
             "query": query,
             "count": len(packages),
-            "total": payload.get("resultcount", len(results)) if isinstance(payload, dict) else len(results),
+            "summary": summary,
+            "total": total,
             "results": packages,
         }
 
