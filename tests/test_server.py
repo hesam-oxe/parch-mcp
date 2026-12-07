@@ -156,3 +156,13 @@ def test_configure_logging_targets_stderr() -> None:
     assert root.handlers
     assert root.handlers[0].stream is sys.stderr
     assert root.level == logging.DEBUG
+
+
+def test_version_is_consistent() -> None:
+    import tomllib
+    from pathlib import Path
+
+    from parch_ops_server import __version__
+
+    pyproject = tomllib.loads(Path(__file__).parent.parent.joinpath("pyproject.toml").read_text())
+    assert pyproject["project"]["version"] == __version__

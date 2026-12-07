@@ -77,7 +77,7 @@ mcp = MCPServer(
         "Clean-room MCP server for Parch Linux: distro detection, Parch/Arch wiki and "
         "forum search, pacman diagnostics, AUR metadata, and static PKGBUILD auditing."
     ),
-    version="0.1.0",
+    version="0.2.0",
     instructions=(
         "Use read-only tools for diagnosis first. Host package/diagnostic tools require a "
         "Parch or Arch Linux host. Never claim a PKGBUILD is safe based only on the static "

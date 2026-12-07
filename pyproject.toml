@@ -2,7 +2,7 @@
 
 [project]
 name = "parch-ops-server"
-version = "0.1.0"
+version = "0.2.0"
 description = "Clean-room MCP server for Parch Linux operations, documentation, and package auditing"
 readme = "README.md"
 requires-python = ">=3.11"
